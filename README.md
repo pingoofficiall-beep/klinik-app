@@ -30,6 +30,12 @@ Proyek portofolio: aplikasi web untuk klinik, tempat pasien memilih dokter, meli
 **Pemberitahuan**
 - Email dan WhatsApp pada setiap tahap janji temu (diterima, disetujui, ditolak, dibatalkan)
 
+## Tampilan panel admin
+
+Dashboard admin menampilkan ringkasan janji temu: kartu angka, grafik 14 hari, komposisi status, permintaan yang perlu keputusan, jadwal hari ini, dan dokter dengan janji terbanyak. Menu samping mengarah ke pengelolaan permintaan, janji temu, data pasien, dokter dan jadwal, WhatsApp, dan pengaturan situs.
+
+![Dashboard admin](docs/screenshot-admin.png)
+
 ## Alur janji temu
 
 ```

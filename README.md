@@ -5,6 +5,7 @@
 ![Express](https://img.shields.io/badge/Express-microservices-000000?logo=express&logoColor=white)
 ![MySQL](https://img.shields.io/badge/MySQL-8.0-4479A1?logo=mysql&logoColor=white)
 ![Docker](https://img.shields.io/badge/Docker-Compose-2496ED?logo=docker&logoColor=white)
+![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)
 
 Aplikasi web untuk klinik: pasien memilih dokter, mengirim **permintaan janji temu**, dan dikabari lewat email atau WhatsApp. Admin memutuskan permintaan, dokter melihat pasien yang sudah disetujui. Backend dibangun sebagai **4 microservice Express** di belakang gateway Nginx, dengan **satu database MySQL per service**. Tampilan memakai palet hijau dan krem sesuai identitas Klinik Pratama Orin.
 
@@ -230,4 +231,4 @@ Pull request dan saran sangat diterima. Untuk perubahan besar, buka *issue* dulu
 
 ## Lisensi
 
-Belum ditentukan. Tambahkan file `LICENSE` (mis. MIT) sebelum repositori dipublikasikan.
+Dirilis di bawah [Lisensi MIT](LICENSE).

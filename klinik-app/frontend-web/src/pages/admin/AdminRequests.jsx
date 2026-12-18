@@ -3,6 +3,8 @@ import { api, formatDate } from "../../services/api";
 import StatusBadge from "../../components/StatusBadge";
 import PatientInfo from "../../components/PatientInfo";
 import Icon from "../../components/icons";
+import WhatsAppButton from "../../components/WhatsAppButton";
+import useContacts from "../../components/useContacts";
 
 export default function AdminRequests({ onChanged }) {
   const [items, setItems] = useState(null);
@@ -10,6 +12,7 @@ export default function AdminRequests({ onChanged }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState("");
   const [done, setDone] = useState("");
+  const { patientPhone, doctorPhone } = useContacts();
 
   const load = () => api("/appointments?status=pending").then(setItems).catch((e) => setError(e.message));
   useEffect(() => { load(); }, []);
@@ -59,6 +62,11 @@ export default function AdminRequests({ onChanged }) {
               <StatusBadge status={a.status} />
             </div>
             <p className="request-when"><strong>{a.doctor_name}</strong> · {formatDate(a.appointment_date)}, pukul {a.start_time.slice(0, 5)}</p>
+            <div className="contact-row">
+              <span className="muted">Hubungi lewat WhatsApp:</span>
+              <WhatsAppButton phone={doctorPhone(a)} label={`Dokter (${doctorPhone(a) || "-"})`} title={`Chat WhatsApp ${a.doctor_name}`} text={`Selamat ${a.doctor_name}, dari admin Klinik Sehat. Ada permintaan janji temu pasien ${a.patient_name} pada ${formatDate(a.appointment_date)} pukul ${a.start_time.slice(0, 5)}. Apakah dokter bisa hadir? `} />
+              <WhatsAppButton phone={patientPhone(a)} label={`Pasien (${patientPhone(a) || "-"})`} title={`Chat WhatsApp pasien ${a.patient_name}`} text={`Halo ${a.patient_name}, kami dari Klinik Sehat mengenai permintaan janji temu Anda dengan ${a.doctor_name} pada ${formatDate(a.appointment_date)} pukul ${a.start_time.slice(0, 5)}. `} />
+            </div>
             <p><strong>Keluhan:</strong> {a.complaint}</p>
             <details className="med-details" open>
               <summary>Data pasien dan rekam medis</summary>

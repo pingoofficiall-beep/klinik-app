@@ -4,6 +4,8 @@ import StatusBadge from "../../components/StatusBadge";
 import PatientInfo from "../../components/PatientInfo";
 import NotificationLog from "../../components/NotificationLog";
 import Icon from "../../components/icons";
+import WhatsAppButton from "../../components/WhatsAppButton";
+import useContacts from "../../components/useContacts";
 
 export default function AdminAppointments({ onReview }) {
   const [filters, setFilters] = useState({ date: "", status: "" });
@@ -11,6 +13,7 @@ export default function AdminAppointments({ onReview }) {
   const [items, setItems] = useState(null);
   const [open, setOpen] = useState(null);
   const [error, setError] = useState("");
+  const { patientPhone, doctorPhone } = useContacts();
 
   const load = () => {
     const p = new URLSearchParams();
@@ -68,7 +71,7 @@ export default function AdminAppointments({ onReview }) {
       {shown?.length > 0 && (
         <div className="table-wrap">
           <table className="table-modern">
-            <thead><tr><th>Tanggal</th><th>Jam</th><th>Pasien</th><th>Dokter</th><th>Status</th><th><span className="sr-only">Aksi</span></th></tr></thead>
+            <thead><tr><th>Tanggal</th><th>Jam</th><th>Pasien</th><th>Dokter</th><th>Status</th><th>Hubungi</th><th><span className="sr-only">Aksi</span></th></tr></thead>
             <tbody>
               {shown.map((a) => (
                 <Fragment key={a.id}>
@@ -78,6 +81,12 @@ export default function AdminAppointments({ onReview }) {
                     <td>{a.patient_name}</td>
                     <td>{a.doctor_name}</td>
                     <td><StatusBadge status={a.status} /></td>
+                    <td>
+                      <div className="contact-btns">
+                        <WhatsAppButton phone={patientPhone(a)} label="Pasien" title={`Chat WhatsApp pasien ${a.patient_name}`} text={`Halo ${a.patient_name}, kami dari Klinik Sehat mengenai janji temu Anda dengan ${a.doctor_name} pada ${formatDate(a.appointment_date)} pukul ${a.start_time.slice(0, 5)}. `} />
+                        <WhatsAppButton phone={doctorPhone(a)} label="Dokter" title={`Chat WhatsApp ${a.doctor_name}`} text={`Selamat ${a.doctor_name}, dari admin Klinik Sehat mengenai janji temu pasien ${a.patient_name} pada ${formatDate(a.appointment_date)} pukul ${a.start_time.slice(0, 5)}. `} />
+                      </div>
+                    </td>
                     <td className="row-actions">
                       {a.status === "pending" && <button className="btn btn-small btn-primary" onClick={onReview}>Tinjau</button>}
                       {a.status === "confirmed" && <button className="btn btn-small btn-quiet" onClick={() => cancel(a.id)}>Batalkan</button>}
@@ -86,7 +95,7 @@ export default function AdminAppointments({ onReview }) {
                   </tr>
                   {open === a.id && (
                     <tr className="detail-row">
-                      <td colSpan={6}>
+                      <td colSpan={7}>
                         <div className="detail-box">
                           <p><strong>Keluhan:</strong> {a.complaint || "-"}</p>
                           {a.admin_note && <p><strong>Catatan admin:</strong> {a.admin_note}</p>}

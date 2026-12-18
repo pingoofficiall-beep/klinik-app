@@ -75,6 +75,17 @@ module.exports = {
     return Object.fromEntries(rows.map((r) => [r.d, Number(r.n)]));
   },
 
+  // Rekap janji temu per pasien (untuk halaman Data pasien di panel admin).
+  async patientCounts() {
+    const rows = await db("appointments")
+      .select("patient_id")
+      .count({ total: "*" })
+      .sum({ completed: db.raw("status = 'completed'") })
+      .max({ last_date: "appointment_date" })
+      .groupBy("patient_id");
+    return rows.map((r) => ({ patient_id: r.patient_id, total: Number(r.total), completed: Number(r.completed || 0), last_date: r.last_date }));
+  },
+
   async stats(today) {
     const byStatus = await db("appointments").select("status").count({ total: "*" }).groupBy("status");
     const [{ total: todayTotal }] = await db("appointments")

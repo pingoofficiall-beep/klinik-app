@@ -84,6 +84,14 @@ exports.createUser = async (req, res) => {
   res.status(201).json({ user: publicUser(user) });
 };
 
+// GET /api/auth/patients  (admin: daftar semua pasien beserta data diri dan rekam medis dasar)
+exports.listPatients = async (req, res) => {
+  const users = await User.listByRole("patient");
+  const profiles = await Profile.getMany(users.map((u) => u.id));
+  const byUser = new Map(profiles.map((p) => [p.user_id, p]));
+  res.json(users.map((u) => ({ ...publicUser(u), created_at: u.created_at, profile: shapeProfile(byUser.get(u.id)) })));
+};
+
 // GET /api/auth/profile  (akun sendiri; pasien juga menerima data rekam medis dasar)
 exports.getProfile = async (req, res) => {
   const user = await User.findById(req.user.id);

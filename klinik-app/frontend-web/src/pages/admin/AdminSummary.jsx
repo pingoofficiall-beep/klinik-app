@@ -5,7 +5,7 @@ import Icon from "../../components/icons";
 import { BarChart, Donut } from "../../components/charts";
 import StatusBadge from "../../components/StatusBadge";
 
-const STATUS_COLOR = { pending: "#d9822b", confirmed: "#078086", completed: "#2e8b57", cancelled: "#9aa8ab", rejected: "#b42318", no_show: "#6b7c80" };
+const STATUS_COLOR = { pending: "#d9822b", confirmed: "#0b7a5e", completed: "#8bb33f", cancelled: "#9aa8ab", rejected: "#b42318", no_show: "#6b7c80" };
 const ORDER = ["pending", "confirmed", "completed", "no_show", "cancelled", "rejected"];
 
 const greeting = () => {

@@ -70,6 +70,16 @@ export const STATUS_LABEL = {
   no_show: "Tidak hadir",
 };
 
+// Tautan WhatsApp (wa.me) dari nomor lokal "0812..." atau "+62812...". Mengembalikan null jika nomor kosong/tidak valid.
+export function waLink(phone, text) {
+  let d = String(phone || "").replace(/[\s\-().+]/g, "");
+  if (!/^\d+$/.test(d)) return null;
+  if (d.startsWith("0")) d = "62" + d.slice(1);
+  else if (d.startsWith("8")) d = "62" + d;
+  if (!/^628\d{7,12}$/.test(d)) return null;
+  return `https://wa.me/${d}${text ? `?text=${encodeURIComponent(text)}` : ""}`;
+}
+
 export const GENDER_LABEL = { L: "Laki-laki", P: "Perempuan" };
 
 // Indeks massa tubuh (IMT) = berat (kg) / tinggi (m) kuadrat

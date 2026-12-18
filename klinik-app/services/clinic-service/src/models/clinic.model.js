@@ -1,10 +1,12 @@
 const db = require("../config/db");
 
-const doctorQuery = () =>
+// admin = true menambahkan nomor WhatsApp dokter. Endpoint publik TIDAK boleh memakainya.
+const doctorQuery = (admin = false) =>
   db("doctors as d")
     .join("specializations as s", "s.id", "d.specialization_id")
     .select(
       "d.id", "d.user_id", "d.name", "d.bio", "d.photo_url", "d.is_active", "d.specialization_id", "s.name as specialization",
+      ...(admin ? ["d.phone"] : []),
       // hari praktik, contoh hasil: "1,2,3,4,5" (1 = Senin ... 6 = Sabtu, 0 = Minggu)
       db.raw("(select group_concat(distinct sc.day_of_week order by sc.day_of_week) from doctor_schedules sc where sc.doctor_id = d.id) as practice_days")
     );
@@ -18,8 +20,8 @@ module.exports = {
   },
 
   // --- dokter ---
-  listDoctors({ specialization, q, includeInactive }) {
-    const query = doctorQuery().orderBy("d.name");
+  listDoctors({ specialization, q, includeInactive, admin = false }) {
+    const query = doctorQuery(admin).orderBy("d.name");
     if (!includeInactive) query.where("d.is_active", true);
     if (specialization) query.where("d.specialization_id", specialization);
     if (q) {
@@ -29,15 +31,15 @@ module.exports = {
     }
     return query;
   },
-  getDoctor: (id) => doctorQuery().where("d.id", id).first(),
+  getDoctor: (id, admin = false) => doctorQuery(admin).where("d.id", id).first(),
   getDoctorByUser: (userId) => doctorQuery().where("d.user_id", userId).first(),
   async createDoctor(data) {
     const [id] = await db("doctors").insert(data);
-    return module.exports.getDoctor(id);
+    return module.exports.getDoctor(id, true); // hanya dipanggil dari rute admin
   },
   async updateDoctor(id, data) {
     await db("doctors").where({ id }).update(data);
-    return module.exports.getDoctor(id);
+    return module.exports.getDoctor(id, true); // hanya dipanggil dari rute admin
   },
 
   // --- jadwal ---

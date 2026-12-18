@@ -4,6 +4,7 @@ const FIELDS = ["date_of_birth", "gender", "blood_type", "weight_kg", "height_cm
 
 module.exports = {
   FIELDS,
+  getMany: (userIds) => (userIds.length ? db("patient_profiles").whereIn("user_id", userIds) : []),
   get: (userId) => db("patient_profiles").where({ user_id: userId }).first(),
   async upsert(userId, data) {
     await db("patient_profiles")

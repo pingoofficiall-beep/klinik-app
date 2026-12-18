@@ -3,6 +3,7 @@ import Navbar from "./components/Navbar";
 import ProtectedRoute from "./components/ProtectedRoute";
 import Home from "./pages/Home";
 import Doctors from "./pages/Doctors";
+import DoctorProfile from "./pages/DoctorProfile";
 import Footer from "./components/Footer";
 import Login from "./pages/Login";
 import Register from "./pages/Register";
@@ -18,10 +19,11 @@ export default function App() {
   return (
     <>
       <Navbar />
-      <main key={pathname} className={pathname === "/" || pathname === "/dokter" || isDash ? "" : "page"}>
+      <main key={pathname} className={pathname === "/" || pathname === "/dokter" || pathname.startsWith("/dokter/") || isDash ? "" : "page"}>
         <Routes>
           <Route path="/" element={<Home />} />
           <Route path="/dokter" element={<Doctors />} />
+          <Route path="/dokter/:id" element={<DoctorProfile />} />
           <Route path="/login" element={<Login />} />
           <Route path="/staf" element={<Login staff />} />
           <Route path="/register" element={<Register />} />

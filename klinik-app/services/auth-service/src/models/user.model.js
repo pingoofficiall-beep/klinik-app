@@ -11,6 +11,7 @@ module.exports = {
     await db("users").where({ id }).update(patch);
     return db("users").where({ id }).first();
   },
+  listByRole: (role) => db("users").where({ role }).orderBy("created_at", "desc"),
   async countByRole(role) {
     const row = await db("users").where({ role }).count({ total: "*" }).first();
     return Number(row.total);

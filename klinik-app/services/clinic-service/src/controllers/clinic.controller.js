@@ -1,5 +1,6 @@
 const Clinic = require("../models/clinic.model");
 const { savePhoto, removePhotoFile } = require("../utils/photo");
+const { normalizePhone, PHONE_HELP } = require("../utils/phone");
 const { generateSlots, isValidDate, dayOfWeek, toMinutes } = require("../utils/slots");
 
 // ---------- Spesialisasi ----------
@@ -36,18 +37,21 @@ exports.getDoctorByUser = async (req, res) => {
   res.json(doctor);
 };
 
-exports.listAllDoctorsAdmin = async (req, res) => res.json(await Clinic.listDoctors({ includeInactive: true }));
+exports.listAllDoctorsAdmin = async (req, res) => res.json(await Clinic.listDoctors({ includeInactive: true, admin: true }));
 
 exports.createDoctor = async (req, res) => {
-  const { name, specialization_id, bio, user_id, photo_url } = req.body;
+  const { name, specialization_id, bio, user_id, photo_url, phone } = req.body;
   if (!name || !specialization_id) return res.status(400).json({ message: "Nama dan spesialisasi wajib diisi" });
   if (!validPhoto(photo_url)) return res.status(400).json({ message: "Alamat foto harus diawali / atau http(s)://" });
+  const normPhone = phone ? normalizePhone(phone) : null;
+  if (phone && !normPhone) return res.status(400).json({ message: PHONE_HELP });
   try {
     const doctor = await Clinic.createDoctor({
       name: name.trim(),
       specialization_id,
       bio: bio || null,
       photo_url: photo_url || null,
+      phone: normPhone,
       user_id: user_id || null,
     });
     res.status(201).json(doctor);
@@ -59,11 +63,16 @@ exports.createDoctor = async (req, res) => {
 };
 
 exports.updateDoctor = async (req, res) => {
-  const allowed = ["name", "specialization_id", "bio", "photo_url", "is_active", "user_id"];
+  const allowed = ["name", "specialization_id", "bio", "photo_url", "is_active", "user_id", "phone"];
   const data = Object.fromEntries(Object.entries(req.body).filter(([k]) => allowed.includes(k)));
   if (!Object.keys(data).length) return res.status(400).json({ message: "Tidak ada data yang diubah" });
   if (!validPhoto(data.photo_url)) return res.status(400).json({ message: "Alamat foto harus diawali / atau http(s)://" });
   if ("photo_url" in data) data.photo_url = data.photo_url || null;
+  if ("phone" in data) {
+    const n = data.phone ? normalizePhone(data.phone) : null;
+    if (data.phone && !n) return res.status(400).json({ message: PHONE_HELP });
+    data.phone = n;
+  }
   const before = await Clinic.getDoctor(req.params.id);
   if (!before) return res.status(404).json({ message: "Dokter tidak ditemukan" });
   const updated = await Clinic.updateDoctor(req.params.id, data);

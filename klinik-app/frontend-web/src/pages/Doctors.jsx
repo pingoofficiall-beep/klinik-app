@@ -3,6 +3,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api } from "../services/api";
 import Reveal from "../components/Reveal";
 import DoctorCard, { DoctorCardSkeleton } from "../components/DoctorCard";
+import useRatings from "../components/useRatings";
 
 export default function Doctors() {
   const [params, setParams] = useSearchParams();
@@ -11,11 +12,14 @@ export default function Doctors() {
   const [specs, setSpecs] = useState([]);
   const [doctors, setDoctors] = useState(null); // null = sedang memuat
   const [error, setError] = useState("");
+  const [specOpen, setSpecOpen] = useState(false); // daftar spesialisasi di HP
+  const ratings = useRatings(doctors);
 
   const pickSpec = (id) => {
     const next = new URLSearchParams(params);
     if (id) next.set("spesialisasi", id); else next.delete("spesialisasi");
     setParams(next, { replace: true });
+    setSpecOpen(false);
   };
 
   useEffect(() => { api("/specializations").then(setSpecs).catch((e) => setError(e.message)); }, []);
@@ -33,6 +37,7 @@ export default function Doctors() {
 
   const resetFilters = () => { setQ(""); pickSpec(""); };
   const filtered = Boolean(spec || q.trim());
+  const specName = specs.find((s) => String(s.id) === spec)?.name;
 
   return (
     <>
@@ -47,7 +52,12 @@ export default function Doctors() {
             <input type="search" placeholder="Cari nama dokter" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Cari nama dokter" />
           </div>
 
-          <div className="chips" role="group" aria-label="Filter spesialisasi">
+          <button type="button" className="spec-toggle" aria-expanded={specOpen} aria-controls="spec-list" onClick={() => setSpecOpen(!specOpen)}>
+            <svg viewBox="0 0 24 24" width="22" height="22" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18" stroke="currentColor" strokeWidth="2" strokeLinecap="round" /></svg>
+            {specName ? `Spesialisasi: ${specName}` : "Pilih spesialisasi"}
+          </button>
+
+          <div id="spec-list" className={`chips spec-filter ${specOpen ? "spec-open" : ""}`} role="group" aria-label="Filter spesialisasi">
             <button className={`chip ${spec === "" ? "chip-on" : ""}`} aria-pressed={spec === ""} onClick={() => pickSpec("")}>Semua</button>
             {specs.map((s) => (
               <button key={s.id} className={`chip ${String(s.id) === spec ? "chip-on" : ""}`} aria-pressed={String(s.id) === spec} onClick={() => pickSpec(s.id)}>
@@ -67,7 +77,7 @@ export default function Doctors() {
 
           <ul className="dgrid">
             {doctors === null && [0, 1, 2].map((i) => <DoctorCardSkeleton key={i} />)}
-            {doctors?.map((d, i) => <DoctorCard key={d.id} doctor={d} delay={i * 90} />)}
+            {doctors?.map((d, i) => <DoctorCard key={d.id} doctor={d} rating={ratings[d.id]} delay={i * 90} />)}
           </ul>
 
           {doctors && doctors.length === 0 && !error && (

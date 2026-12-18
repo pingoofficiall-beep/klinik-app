@@ -8,6 +8,7 @@ router.get("/slots", asyncHandler(c.slots));
 router.get("/me", authenticate, authorize("patient"), asyncHandler(c.mine));
 router.get("/doctor/today", authenticate, authorize("doctor"), asyncHandler(c.doctorToday));
 router.get("/doctor/week", authenticate, authorize("doctor"), asyncHandler(c.doctorWeek));
+router.get("/stats/patients", authenticate, authorize("admin"), asyncHandler(c.patientCounts));
 router.get("/stats/summary", authenticate, authorize("admin"), asyncHandler(c.stats));
 
 router.post("/", authenticate, authorize("patient"), asyncHandler(c.create));

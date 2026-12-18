@@ -1,5 +1,5 @@
-import { useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import { api, formatDate, todayISO, GENDER_LABEL } from "../services/api";
 
 export default function Book() {
@@ -7,7 +7,11 @@ export default function Book() {
   const navigate = useNavigate();
   const [doctor, setDoctor] = useState(null);
   const [me, setMe] = useState(null); // { user, profile }
-  const [date, setDate] = useState(todayISO(1));
+  // Dari halaman profil dokter: ?tanggal=YYYY-MM-DD&jam=HH:MM mengisi pilihan awal (divalidasi, bukan dipercaya begitu saja)
+  const [params] = useSearchParams();
+  const presetDate = /^\d{4}-\d{2}-\d{2}$/.test(params.get("tanggal") || "") && params.get("tanggal") >= todayISO(0) ? params.get("tanggal") : null;
+  const presetTime = useRef(/^\d{2}:\d{2}$/.test(params.get("jam") || "") ? params.get("jam") : null);
+  const [date, setDate] = useState(presetDate || todayISO(1));
   const [slots, setSlots] = useState([]);
   const [time, setTime] = useState("");
   const [complaint, setComplaint] = useState("");
@@ -23,6 +27,9 @@ export default function Book() {
     try {
       const data = await api(`/appointments/slots?doctor_id=${id}&date=${date}`);
       setSlots(data.slots);
+      const want = presetTime.current;
+      presetTime.current = null; // hanya dipakai sekali
+      if (want && data.slots.some((s) => s.time === want && s.available)) setTime(want);
     } catch (e) {
       setError(e.message);
     } finally {

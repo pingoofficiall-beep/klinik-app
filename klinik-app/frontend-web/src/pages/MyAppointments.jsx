@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation } from "react-router-dom";
+import { Link, useLocation } from "react-router-dom";
 import { api, formatDate } from "../services/api";
 import StatusBadge from "../components/StatusBadge";
 
@@ -53,6 +53,7 @@ export default function MyAppointments() {
             </div>
             <div className="appt-side">
               <StatusBadge status={a.status} />
+              {a.status === "completed" && <Link className="btn btn-quiet" to={`/dokter/${a.doctor_id}#ulasan`}>Beri ulasan</Link>}
               {["pending", "confirmed"].includes(a.status) && (
                 <button className="btn btn-quiet" onClick={() => cancel(a)}>
                   {a.status === "pending" ? "Batalkan permintaan" : "Batalkan"}

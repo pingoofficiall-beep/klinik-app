@@ -14,7 +14,7 @@ klinik-app/
 ├── services/
 │   ├── auth-service/         register, login, JWT, akun dokter/admin   (port 4001)
 │   ├── clinic-service/       spesialisasi, dokter, jadwal, cuti         (port 4002)
-│   ├── appointment-service/  booking, batal, antrean, statistik         (port 4003)
+│   ├── appointment-service/  booking, batal, antrean, statistik, ULASAN dokter (port 4003)
 │   └── notification-service/ email konfirmasi/pembatalan (internal)     (port 4004)
 └── frontend-web/             React (Vite)                               (port 5173)
 ```
@@ -81,7 +81,7 @@ Dari panel admin: **Dokter dan jadwal** → pilih dokter → bagian **Akun login
 
 **Foto dokter:** diunggah langsung dari panel admin (form *Tambah dokter* atau bagian *Foto* di profil dokter). Format JPG, PNG, atau WebP, maksimal 5 MB. Server memeriksa isi file, memprosesnya ulang menjadi WebP tanpa metadata, dan menyimpannya dengan nama acak di `services/clinic-service/uploads/doctors/` (di Docker: volume `uploads_data`). Folder itu perlu ikut dicadangkan.
 
-- **Admin** (`/admin`): menu samping dengan *Ringkasan* (kartu angka, grafik janji temu 14 hari, komposisi status, permintaan yang perlu keputusan, jadwal hari ini, dokter terbanyak), *Permintaan* (setujui/tolak), *Semua janji temu* (filter status, tanggal, pencarian nama, detail rekam medis), dan *Dokter dan jadwal* (profil, jadwal mingguan, cuti, akun login).
+- **Admin** (`/admin`): menu samping dengan *Ringkasan* (kartu angka, grafik janji temu 14 hari, komposisi status, permintaan yang perlu keputusan, jadwal hari ini, dokter terbanyak), *Permintaan* (setujui/tolak), *Semua janji temu* (filter status, tanggal, pencarian nama, detail rekam medis), *Data pasien* (daftar semua pasien terdaftar, cari nama/email/HP, filter jenis kelamin, detail rekam medis dasar dan jumlah janji temu), dan *Dokter dan jadwal* (profil, jadwal mingguan, cuti, akun login).
 - **Dokter** (`/praktik`): kartu profil dengan angka hari ini, pemilih tanggal per minggu dengan jumlah pasien, linimasa pasien, kartu "Pasien berikutnya", dan peringatan alergi.
 
 ## Alur permintaan janji temu
@@ -113,6 +113,7 @@ Semua lewat gateway `http://localhost:8080` (Cara A) atau langsung ke port servi
 | POST | `/api/notifications/test` | admin | Kirim pesan tes ke satu nomor |
 | GET | `/api/notifications?appointment_id=` | admin | Riwayat pemberitahuan (email dan WhatsApp) untuk satu janji temu |
 | GET / PUT | `/api/auth/profile` | login | Data diri dan rekam medis dasar: tanggal lahir (umur dihitung otomatis), berat dan tinggi badan (IMT dihitung otomatis), alergi, riwayat penyakit, dan lainnya |
+| GET | `/api/auth/patients` | admin | Daftar semua pasien beserta data diri dan rekam medis dasar |
 | POST | `/api/auth/users` | admin | Buat akun dokter/admin |
 | GET | `/api/specializations` | publik | Daftar spesialisasi |
 | POST | `/api/specializations` | admin | Tambah spesialisasi |
@@ -130,8 +131,15 @@ Semua lewat gateway `http://localhost:8080` (Cara A) atau langsung ke port servi
 | PATCH | `/api/appointments/:id/status` | admin/dokter | `completed` / `no_show` untuk janji yang sudah disetujui |
 | GET | `/api/appointments?date=&status=&doctor_id=` | admin | Semua janji |
 | GET | `/api/appointments/doctor/today?date=` | dokter | Pasien dokter tersebut |
+| GET | `/api/appointments/stats/patients` | admin | Rekap janji temu per pasien (jumlah, selesai, tanggal terakhir) |
 | GET | `/api/appointments/stats/summary` | admin | Statistik dashboard (angka, grafik 14 hari, dokter teratas) |
 | GET | `/api/appointments/doctor/week?start=` | dokter | Jumlah pasien per hari selama 7 hari |
+| GET | `/api/reviews/summary?doctor_ids=1,2,3` | publik | Jumlah dan rata-rata ulasan banyak dokter (untuk kartu daftar dokter) |
+| GET | `/api/reviews/doctor/:doctorId?page=&limit=` | publik | Statistik (rata-rata, per aspek, sebaran bintang, jenis kunjungan) + daftar ulasan (nama disamarkan) |
+| GET | `/api/reviews/doctor/:doctorId/me` | pasien | `can_review`, `reason` (`no_appointment` / `visit_pending`), `message`, dan ulasan milik sendiri |
+| PUT | `/api/reviews/doctor/:doctorId/me` | pasien | Buat atau ubah ulasan sendiri. **403 `REVIEW_NOT_ALLOWED`** jika belum pernah berobat ke dokter itu |
+| DELETE | `/api/reviews/doctor/:doctorId/me` | pasien | Hapus ulasan sendiri |
+| DELETE | `/api/reviews/:id` | admin | Hapus ulasan yang tidak pantas (moderasi) |
 
 Catatan penyimpangan dari PRD: endpoint slot ada di `/api/appointments/slots` (bukan `/api/doctors/:id/slots`),
 karena jam kosong dihitung dari jadwal (clinic-service) dikurangi booking (appointment-service).
@@ -175,6 +183,7 @@ Catatan: hanya nomor seluler Indonesia yang diterima. SMS belum didukung, karena
 | `WA_PROVIDER` | log | Penyedia WhatsApp: `log`, `fonnte`, atau `meta` (lihat bagian di atas) |
 | `CLINIC_NAME` | Klinik Sehat | Nama klinik di awal pesan WhatsApp |
 | `ADMIN_NOTIFY_EMAIL` | kosong | Email admin yang diberi tahu tiap ada permintaan janji temu baru |
+| `REVIEW_ELIGIBLE_STATUSES` | completed | Status janji temu yang memberi hak menulis ulasan: `completed` (hanya kunjungan selesai) atau `completed,confirmed` (juga yang sudah disetujui). Hanya dua nilai itu yang diterima |
 | `JWT_EXPIRES` | 12h | Masa berlaku token login |
 | `SMTP_*` | kosong | Isi untuk mengirim email sungguhan; kosong = email hanya dicetak di log |
 
@@ -184,7 +193,8 @@ Catatan: hanya nomor seluler Indonesia yang diterima. SMS belum didukung, karena
 - Pengingat otomatis H-1 dan 2 jam sebelum jadwal (perlu penjadwal/cron, atau queue)
 - Reset password lewat email, ekspor laporan CSV
 - Frontend mobile, pembayaran, rekam medis
-- Tes otomatis (unit/integrasi) dan dokumentasi Swagger
+- Tes otomatis untuk bagian selain ulasan (tes ulasan sudah ada, lihat bagian Profil dokter dan ulasan), tes integrasi dengan MySQL sungguhan, dan dokumentasi Swagger
+- Balasan dokter atas ulasan, laporan/penandaan ulasan oleh pasien lain, batas laju (rate limit) penulisan ulasan
 
 ## Masalah umum
 
@@ -200,3 +210,121 @@ Catatan: hanya nomor seluler Indonesia yang diterima. SMS belum didukung, karena
 | `Unknown database 'auth_db'` | Belum menjalankan `db/init.sql` (Cara B) |
 | Service terus "menunggu database..." | MySQL belum jalan atau password salah |
 | Port 3306 bentrok di Docker | Docker memakai 3307 di komputer, jadi seharusnya aman |
+
+
+## Tombol WhatsApp untuk admin
+
+Nomor WhatsApp pasien (diisi saat daftar) dan nomor dokter tampil sebagai tombol yang membuka percakapan WhatsApp (`wa.me`) dengan pesan pembuka yang sudah terisi, tanpa data medis:
+
+- **Data pasien**: kolom No. HP.
+- **Semua janji temu**: kolom *Hubungi* (tombol Pasien dan Dokter).
+- **Permintaan**: tombol hubungi dokter dan pasien sebelum menyetujui atau menolak.
+
+**Nomor dokter** diisi admin di *Dokter dan jadwal* (form *Dokter baru* atau bagian *Profil*), bersifat opsional, dan hanya dikirim lewat endpoint admin (`GET /api/doctors/admin/all`). Endpoint publik daftar dokter tidak menyertakannya. Kolom `phone` dibuat otomatis oleh migrasi `20260103000000_add_doctor_phone` di clinic-service saat service dijalankan ulang.
+
+## Warna tampilan
+
+Palet disesuaikan dengan identitas Klinik Pratama Orin. Semua warna dasar ada di blok `:root` paling atas `frontend-web/src/styles.css`:
+
+| Variabel | Warna | Dipakai untuk |
+|---|---|---|
+| `--teal` / `--teal-dark` | hijau daun `#0b7a5e` / `#075c46` | tombol utama, tautan, menu aktif |
+| `--navy` | hijau hutan `#173f30` | footer, menu samping admin, banner |
+| `--aqua` | hijau sage terang `#4cb08a` | fokus, garis hover, grafik |
+| `--mint` / `--line` | sage pucat | latar chip, pemilihan, garis |
+| `--tint` | krem `#fbf6e9` | latar bagian halaman |
+| `--brand-red` | merah logo `#d81b53` | nama merek, kata sorotan judul |
+
+Merah sengaja tidak dipakai untuk tombol utama supaya tidak tertukar dengan tombol berbahaya (tolak, hapus). Untuk mengubah palet, cukup ganti nilai di blok `:root`.
+
+
+## Profil dokter dan ulasan
+
+Halaman publik **`/dokter/:id`** (tautan dari kartu di Beranda dan halaman Dokter). Tata letaknya mengikuti contoh HealthRate: foto dan jadwal di kiri, penilaian dan ulasan di tengah, panel booking di kanan (di layar sempit menjadi satu kolom).
+
+### Aturan utama (permintaan pemilik proyek)
+
+> **Pasien hanya bisa memberi rating dan komentar jika sudah pernah membuat janji dengan dokter itu. Yang belum pernah hanya bisa melihat.**
+
+| Siapa | Bisa melihat ulasan | Bisa menulis |
+|---|---|---|
+| Pengunjung (belum login) | ya | tidak (diajak masuk/daftar) |
+| Pasien tanpa janji dengan dokter itu | ya | **tidak** (`no_appointment`) |
+| Pasien yang janjinya masih menunggu/disetujui | ya | **tidak** (`visit_pending`: tunggu kunjungan selesai) |
+| Pasien dengan janji **selesai** (`completed`) dengan dokter itu | ya | **ya**, satu ulasan per dokter (boleh diubah/dihapus) |
+| Admin | ya | tidak; bisa menghapus ulasan |
+| Dokter | ya | tidak |
+
+**Keputusan yang perlu diketahui:** "pernah buat janji" diartikan sebagai janji berstatus **`completed`** (ditandai selesai oleh dokter/admin), bukan sekadar pernah mengirim permintaan. Alasannya, permintaan yang menunggu, ditolak, atau dibatalkan tidak membuktikan pasien pernah bertemu dokter, dan akan membuat siapa pun bisa menilai dengan satu klik. Untuk melonggarkan (misalnya juga janji yang sudah disetujui), isi `REVIEW_ELIGIBLE_STATUSES=completed,confirmed` di `.env` lalu jalankan ulang appointment-service. Status `pending`, `rejected`, `cancelled`, `no_show` tidak pernah bisa memberi hak.
+
+Aturan ditegakkan **di server** (`review.controller.js` → `checkEligibility`), bukan hanya disembunyikan di tampilan. Tampilan cuma mengikuti jawaban `GET /api/reviews/doctor/:id/me`.
+
+### Isi halaman
+
+- **Nilai keseluruhan** (rata-rata dari tiga aspek) dan **Ringkasan ulasan**: kalimat dibuat otomatis oleh aturan sederhana di `frontend-web/src/services/reviews.js` (`summaryText`) dari angka penilaian. Ini **bukan AI**, dan diberi label "dibuat otomatis".
+- **Tiga aspek**, masing-masing 1 sampai 5 bintang: *Waktu tunggu*, *Sikap dokter*, *Kejelasan penjelasan*.
+- **Jenis kunjungan** (donat): kunjungan pertama, kontrol lanjutan, konsultasi, tindakan/perawatan, lainnya. Dipilih pasien saat menulis ulasan.
+- **Sebaran penilaian** (batang bertumpuk): persentase ulasan per bintang (dibulatkan dari rata-rata tiga aspek).
+- **Daftar ulasan**: nama disamarkan ("Budi Santoso" tampil "Budi S."; opsi **Pasien anonim**), label "Pasien terverifikasi", 10 ulasan per halaman + tombol "Tampilkan ulasan lainnya".
+- **Panel booking**: kalender (hari tanpa praktik, hari cuti, dan tanggal lewat dinonaktifkan), jam per kelompok Pagi/Siang/Sore. Tanggal terdekat yang masih punya jam kosong dipilih otomatis. Tombol membawa pilihan ke `/book/:id?tanggal=YYYY-MM-DD&jam=HH:MM`, yang mengisi awal halaman Book (nilai divalidasi; keluhan tetap diisi di sana). Pengunjung yang belum login diarahkan masuk dulu, lalu kembali ke alamat lengkap (termasuk tanggal/jam) berkat perubahan kecil di `ProtectedRoute`.
+- Kartu dokter di Beranda dan halaman Dokter kini menampilkan bintang + jumlah ulasan, serta dua tombol: *Lihat profil* dan *Buat janji*.
+- Halaman *Janji temu saya*: janji berstatus selesai punya tombol **Beri ulasan** (menuju `/dokter/:id#ulasan`).
+
+**Beda dari contoh gambar (disengaja):** bagian "Professional Activities" diganti *Sebaran penilaian* karena aplikasi tidak punya data itu. "Top Patient Visit Reasons" memakai *jenis kunjungan* yang dipilih pasien, **bukan** isi keluhan (keluhan adalah data medis dan tidak boleh tampil di halaman publik). Nomor HP dokter, email, dan bahasa tidak ditampilkan: nomor dokter memang hanya untuk admin (lihat bagian Tombol WhatsApp), dua lainnya belum ada di data.
+
+### Privasi
+
+Ke publik tidak pernah dikirim id pasien maupun nama lengkap, hanya nama singkat atau "Pasien anonim". Komentar ditampilkan sebagai teks biasa (React menyaring HTML; sudah diuji dengan `<b>`). Formulir mengingatkan pasien agar tidak menulis rincian penyakit.
+
+### Data
+
+Tabel baru `reviews` di `appointment_db` (migration `20260106000000_create_reviews.js`, dibuat otomatis saat appointment-service menyala):
+`id, doctor_id, patient_id, appointment_id, author_name, rating_wait, rating_manner, rating_explain, rating_avg, visit_type, comment, is_anonymous, created_at, updated_at`.
+`UNIQUE(doctor_id, patient_id)` menjamin satu ulasan per pasien per dokter (ulasan kedua = perubahan). Ada `CHECK` rating 1 sampai 5 (MySQL 8+/MariaDB 10.2+). Ulasan disimpan di appointment-service (bukan clinic-service) karena hak menulis ditentukan oleh data janji temu di sana, sehingga tidak perlu panggilan antar service. `appointment_id` mencatat janji (terbaru, berstatus layak) yang menjadi dasar hak.
+
+### Peta file (yang ditambah atau diubah)
+
+| Lokasi | Isi |
+|---|---|
+| `services/appointment-service/migrations/20260106000000_create_reviews.js` | tabel `reviews` |
+| `.../src/utils/reviews.js` | fungsi murni: `eligibleStatuses`, `displayName`, `validateReview`, `shapeStats` |
+| `.../src/models/review.model.js` | query (eligibility, upsert, hapus, daftar, agregasi) |
+| `.../src/controllers/review.controller.js` | aturan "hanya yang pernah berobat", endpoint |
+| `.../src/routes/review.routes.js`, `src/app.js` | rute `/api/reviews`, dipasang di app |
+| `.../test/reviews.test.js`, `package.json` (`npm test`) | 13 tes |
+| `gateway/nginx.conf`, `frontend-web/vite.config.js` | `/api/reviews` diteruskan ke appointment-service (port 4003) |
+| `docker-compose.yml`, `.env.example` | `REVIEW_ELIGIBLE_STATUSES` |
+| `frontend-web/src/pages/DoctorProfile.jsx` | halaman `/dokter/:id` |
+| `.../components/BookingPanel.jsx`, `ReviewSection.jsx`, `Stars.jsx`, `ReviewViz.jsx`, `useRatings.js` | panel booking, daftar+formulir ulasan, bintang, donat/batang, hook rating |
+| `.../services/reviews.js` | label, format angka, `summaryText` |
+| `.../components/DoctorCard.jsx`, `pages/Doctors.jsx`, `pages/Home.jsx` | tautan profil + rating di kartu |
+| `.../pages/Book.jsx` | isi awal tanggal/jam dari `?tanggal=&jam=` |
+| `.../pages/MyAppointments.jsx` | tombol "Beri ulasan" |
+| `.../components/ProtectedRoute.jsx` | menyimpan query string saat dialihkan ke login |
+| `.../App.jsx`, `styles.css` (blok "PROFIL DOKTER, ULASAN, DAN PANEL BOOKING") | rute dan gaya |
+
+Tidak ada perubahan di auth-service, clinic-service, maupun notification-service.
+
+### Cara mencoba dan menguji
+
+1. Jalankan aplikasi seperti biasa (migration membuat tabel `reviews` sendiri).
+2. Daftar sebagai pasien, buat permintaan janji ke seorang dokter. Buka `/dokter/<id>`: formulir **tidak** ada (pesan "belum selesai").
+3. Login admin: setujui permintaan. Login dokter (`/staf` → `/praktik`): **Tandai selesai**.
+4. Login lagi sebagai pasien: di *Janji temu saya* muncul **Beri ulasan**; di profil dokter formulir muncul. Kirim, ubah, hapus.
+5. Pasien lain yang belum pernah berobat ke dokter itu tetap hanya bisa melihat. Admin melihat tombol "Hapus (admin)" di tiap ulasan.
+
+Tes otomatis: `cd services/appointment-service && npm test` (Node 20+, tanpa database). Tes memakai model tiruan di memori dan memeriksa aturan hak ulasan (tanpa janji, janji menunggu/disetujui, ditolak/dibatalkan/tidak hadir, dokter lain, pasien lain), validasi, penyamaran nama, satu ulasan per dokter, dan hak admin.
+**Belum teruji:** query SQL di `review.model.js` terhadap MySQL sungguhan (lingkungan pengembangan tidak punya MySQL). Tampilan sudah dicoba di browser (desktop, tablet, HP) dengan server tiruan yang menjalankan controller asli. Jika ada galat SQL saat pertama jalan, lihat log `[appointment]` dan periksa `review.model.js`.
+
+### Catatan untuk pengembang/AI berikutnya
+
+- Jangan memindahkan aturan hak ulasan ke frontend saja; sumber kebenarannya `checkEligibility` di controller.
+- Menambah aspek penilaian: tambah kolom di migration baru (jangan ubah migration lama), `validateReview`, `shapeStats`, `CATEGORIES` di `services/reviews.js`, dan kolom agregasi di `review.model.js`. Daftar `VISIT_TYPES` ada di dua tempat (backend `utils/reviews.js` dan frontend `services/reviews.js`) dan harus sama.
+- `updated_at` tidak diperbarui otomatis oleh MySQL; `upsert` mengisinya manual (dipakai untuk label "diubah").
+- Kolom `author_name` menyimpan nama lengkap saat menulis; penyamaran dilakukan saat dikirim ke publik.
+
+## Riwayat perubahan
+
+| Tanggal | Perubahan |
+|---|---|
+| 2026-12-16 | **Profil dokter dan ulasan.** Halaman `/dokter/:id`, rating 3 aspek + komentar yang hanya bisa ditulis pasien yang pernah berobat (janji selesai), panel booking dengan kalender, rating di kartu dokter, tombol "Beri ulasan", moderasi admin, tabel `reviews`, rute `/api/reviews` di gateway, `REVIEW_ELIGIBLE_STATUSES`, 13 tes. Detail di bagian "Profil dokter dan ulasan". |

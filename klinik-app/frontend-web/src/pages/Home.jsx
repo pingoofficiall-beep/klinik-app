@@ -1,13 +1,18 @@
+import { useSettings } from "../context/SettingsContext";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { api } from "../services/api";
 import Reveal from "../components/Reveal";
 import DoctorCard, { DoctorCardSkeleton } from "../components/DoctorCard";
+import useRatings from "../components/useRatings";
+import ClinicServices from "../components/ClinicServices";
 
 export default function Home() {
+  const site = useSettings();
   const [specs, setSpecs] = useState([]);
   const [doctors, setDoctors] = useState(null); // null = sedang memuat
   const [error, setError] = useState("");
+  const ratings = useRatings(doctors);
 
   useEffect(() => {
     api("/specializations").then(setSpecs).catch((e) => setError(e.message));
@@ -20,20 +25,10 @@ export default function Home() {
       <section className="hero">
         <div className="hero-text">
           <h1>
-            <span className="accent">Layanan Terbaik</span> untuk Kesehatan Anda
+            {site.heroTitle}
           </h1>
-          <p>
-            Pilih dokter, lihat jam praktik yang masih kosong, dan buat janji temu dalam beberapa menit.
-            Tanpa telepon, tanpa antre panjang.
-          </p>
+          <p>{site.heroText}</p>
           <Link to="/dokter" className="btn btn-primary btn-large">Buat janji</Link>
-        </div>
-        <div className="hero-art" aria-hidden="true">
-          <svg viewBox="0 0 100 100" className="hero-cross"><path d="M38 10h24v28h28v24H62v28H38V62H10V38h28z" /></svg>
-          <div className="hero-card">
-            <strong>Pilih dokter, pilih jam, selesai.</strong>
-            <span>Konfirmasi dikirim ke email Anda.</span>
-          </div>
         </div>
       </section>
 
@@ -55,6 +50,9 @@ export default function Home() {
         </div>
       </section>
 
+      {/* ---------- Layanan klinik (sesuai banner) ---------- */}
+      <ClinicServices />
+
       {/* ---------- Banner ---------- */}
       <section className="banner">
         <Reveal className="banner-inner">
@@ -73,7 +71,7 @@ export default function Home() {
           {error && <p className="alert alert-error">{error}</p>}
           <ul className="dgrid">
             {doctors === null && !error && [0, 1, 2].map((i) => <DoctorCardSkeleton key={i} />)}
-            {doctors?.map((d, i) => <DoctorCard key={d.id} doctor={d} delay={i * 110} />)}
+            {doctors?.map((d, i) => <DoctorCard key={d.id} doctor={d} rating={ratings[d.id]} delay={i * 110} />)}
           </ul>
           <Reveal className="center more">
             <Link to="/dokter" className="btn btn-quiet btn-large">Lihat semua dokter</Link>
@@ -84,14 +82,9 @@ export default function Home() {
       {/* ---------- Tentang ---------- */}
       <section className="section">
         <div className="section-inner about">
-          <Reveal className="about-art from-left" aria-hidden="true" />
           <Reveal className="from-right" delay={120}>
             <h2 className="section-title left">Tentang <span className="accent">Kami</span></h2>
-            <p>
-              Klinik Sehat memudahkan pasien membuat janji temu dengan dokter. Anda cukup memilih dokter,
-              melihat jam praktik yang tersedia, lalu mengonfirmasi. Satu jam hanya bisa dipegang satu pasien,
-              jadi jadwal Anda tidak akan bentrok.
-            </p>
+            <p>{site.aboutText}</p>
             <p>Setiap janji temu mendapat nomor antrean, dan konfirmasinya dikirim lewat email.</p>
             <Link to="/register" className="btn btn-primary">Daftar sebagai pasien</Link>
           </Reveal>

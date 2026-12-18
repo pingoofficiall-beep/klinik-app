@@ -23,6 +23,7 @@ app.use("/uploads", express.static(path.join(__dirname, "../uploads"), {
 app.get("/health", (req, res) => res.json({ service: "clinic", status: "ok" }));
 app.use("/api/specializations", routes.specializations);
 app.use("/api/doctors", routes.doctors);
+app.use("/api/settings", require("./routes/settings.routes"));
 app.use(errorHandler);
 
 module.exports = app;

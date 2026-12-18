@@ -1,10 +1,14 @@
+import { useSettings } from "../context/SettingsContext";
 import { useEffect, useState } from "react";
 import { Link, NavLink, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
+import MobileMenu from "./MobileMenu";
 
 export default function Navbar() {
   const { user, logout } = useAuth();
   const navigate = useNavigate();
+  const { name } = useSettings();
+  const [first, ...rest] = name.split(" ");
   const [scrolled, setScrolled] = useState(false);
 
   useEffect(() => {
@@ -17,7 +21,7 @@ export default function Navbar() {
   return (
     <header className={`navbar ${scrolled ? "navbar-scrolled" : ""}`}>
       <div className="navbar-inner">
-        <Link to="/" className="brand">Klinik<span>Sehat</span></Link>
+        <Link to="/" className="brand">{first} <span>{rest.join(" ")}</span></Link>
         <nav aria-label="Menu utama">
           <NavLink to="/" end>Beranda</NavLink>
           <NavLink to="/dokter">Dokter</NavLink>
@@ -39,6 +43,7 @@ export default function Navbar() {
             </>
           )}
         </div>
+        <MobileMenu />
       </div>
     </header>
   );

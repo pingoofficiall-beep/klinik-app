@@ -54,6 +54,7 @@ services:
       NOTIFICATION_URL: http://notification-service:4004
       AUTH_URL: http://auth-service:4001
       ADMIN_NOTIFY_EMAIL: ${ADMIN_NOTIFY_EMAIL:-}
+      REVIEW_ELIGIBLE_STATUSES: ${REVIEW_ELIGIBLE_STATUSES:-completed}
     depends_on:
       mysql: { condition: service_healthy }
 

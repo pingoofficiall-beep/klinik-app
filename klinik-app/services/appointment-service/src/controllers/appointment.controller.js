@@ -232,4 +232,5 @@ exports.doctorWeek = async (req, res) => {
 };
 
 // GET /api/appointments/stats/summary   (admin)
+exports.patientCounts = async (req, res) => res.json(await Appointment.patientCounts());
 exports.stats = async (req, res) => res.json(await Appointment.stats(todayString()));

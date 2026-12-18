@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { api, apiUpload } from "../../services/api";
 import PhotoPicker from "../../components/PhotoPicker";
 import Icon from "../../components/icons";
+import WhatsAppButton from "../../components/WhatsAppButton";
 
 const DAYS = [
   { n: 1, s: "Sen" }, { n: 2, s: "Sel" }, { n: 3, s: "Rab" }, { n: 4, s: "Kam" }, { n: 5, s: "Jum" }, { n: 6, s: "Sab" }, { n: 0, s: "Min" },
@@ -96,7 +97,7 @@ export default function AdminDoctors() {
 }
 
 function NewDoctor({ specs, onCreated, flash }) {
-  const [f, setF] = useState({ name: "", specialization_id: "", bio: "" });
+  const [f, setF] = useState({ name: "", specialization_id: "", bio: "", phone: "" });
   const [file, setFile] = useState(null);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   async function submit(e) {
@@ -123,6 +124,7 @@ function NewDoctor({ specs, onCreated, flash }) {
         </select>
       </label>
       <label>Bio singkat<input value={f.bio} onChange={set("bio")} /></label>
+      <label>Nomor WhatsApp dokter <span className="field-hint">(opsional; hanya terlihat oleh admin)</span><input type="tel" inputMode="tel" value={f.phone} onChange={set("phone")} placeholder="081234567890" /></label>
       <PhotoPicker file={file} onChange={setFile} />
       <button className="btn btn-primary">Simpan dokter</button>
     </form>
@@ -130,7 +132,7 @@ function NewDoctor({ specs, onCreated, flash }) {
 }
 
 function DoctorEditor({ doctor, specs, reload, flash }) {
-  const [profile, setProfile] = useState({ name: doctor.name, specialization_id: String(doctor.specialization_id), bio: doctor.bio || "" });
+  const [profile, setProfile] = useState({ name: doctor.name, specialization_id: String(doctor.specialization_id), bio: doctor.bio || "", phone: doctor.phone || "" });
   const [schedules, setSchedules] = useState([]);
   const [leaves, setLeaves] = useState([]);
   const [sched, setSched] = useState({ day_of_week: 1, start_time: "09:00", end_time: "12:00", slot_minutes: 30 });
@@ -154,6 +156,7 @@ function DoctorEditor({ doctor, specs, reload, flash }) {
           <h2>{doctor.name}</h2>
           <p className="muted">{doctor.specialization}</p>
         </div>
+        <WhatsAppButton phone={doctor.phone} text={`Selamat ${doctor.name}, dari admin Klinik Sehat. `} />
         <span className={`pill ${doctor.is_active ? "pill-on" : "pill-off"}`}>{doctor.is_active ? "Aktif" : "Nonaktif"}</span>
         <button className="btn btn-quiet" onClick={() => run(async () => { await api(`/doctors/${doctor.id}`, { method: "PUT", body: { is_active: !doctor.is_active } }); await reload(); }, doctor.is_active ? "Dokter dinonaktifkan (tidak tampil bagi pasien)" : "Dokter diaktifkan")}>
           {doctor.is_active ? "Nonaktifkan" : "Aktifkan"}
@@ -172,6 +175,7 @@ function DoctorEditor({ doctor, specs, reload, flash }) {
             </label>
           </div>
           <label>Bio singkat<input value={profile.bio} onChange={setP("bio")} /></label>
+          <label>Nomor WhatsApp dokter <span className="field-hint">(opsional; hanya terlihat oleh admin, tidak ditampilkan ke pasien)</span><input type="tel" inputMode="tel" value={profile.phone} onChange={setP("phone")} placeholder="081234567890" /></label>
           <div><button className="btn btn-primary">Simpan profil</button></div>
         </form>
       </section>

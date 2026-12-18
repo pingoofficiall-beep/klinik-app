@@ -31,7 +31,7 @@ export function Donut({ segments, centerLabel }) {
   return (
     <div className="donut-wrap">
       <svg viewBox="0 0 100 100" className="donut" role="img" aria-label={`Komposisi status: ${segments.map((s) => `${s.label} ${s.value}`).join(", ")}`}>
-        <circle cx="50" cy="50" r={r} fill="none" strokeWidth="13" style={{ stroke: "#e7efee" }} />
+        <circle cx="50" cy="50" r={r} fill="none" strokeWidth="13" style={{ stroke: "#e4ece6" }} />
         {total > 0 && segments.map((s) => {
           const len = (s.value / total) * c;
           const el = s.value > 0 && (

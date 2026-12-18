@@ -11,7 +11,9 @@ const proxy = gateway
       "/api/auth": "http://localhost:4001",
       "/api/specializations": "http://localhost:4002",
       "/api/doctors": "http://localhost:4002",
+      "/api/settings": "http://localhost:4002",
       "/api/appointments": "http://localhost:4003",
+      "/api/reviews": "http://localhost:4003",
       "/api/notifications": "http://localhost:4004",
     };
 

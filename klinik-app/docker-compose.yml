@@ -1,0 +1,104 @@
+name: klinik-app
+
+x-service-env: &service-env
+  DB_HOST: mysql
+  DB_USER: root
+  DB_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+  JWT_SECRET: ${JWT_SECRET}
+  INTERNAL_KEY: ${INTERNAL_KEY}
+  TZ: ${TZ:-Asia/Jakarta}
+
+services:
+  mysql:
+    image: mysql:8.0
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      TZ: ${TZ:-Asia/Jakarta}
+    ports:
+      - "3307:3306"          # 3307 di komputer Anda, supaya tidak bentrok dengan MySQL lokal
+    volumes:
+      - db_data:/var/lib/mysql
+      - ./db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    healthcheck:
+      test: ["CMD-SHELL", "mysqladmin ping -h localhost -uroot -p$$MYSQL_ROOT_PASSWORD --silent"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  auth-service:
+    build: ./services/auth-service
+    environment:
+      <<: *service-env
+      DB_NAME: auth_db
+      ADMIN_EMAIL: ${ADMIN_EMAIL}
+      ADMIN_PASSWORD: ${ADMIN_PASSWORD}
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  clinic-service:
+    build: ./services/clinic-service
+    volumes:
+      - uploads_data:/app/uploads   # foto dokter yang diunggah, agar tidak hilang saat container dibuat ulang
+    environment:
+      <<: *service-env
+      DB_NAME: clinic_db
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  appointment-service:
+    build: ./services/appointment-service
+    environment:
+      <<: *service-env
+      DB_NAME: appointment_db
+      CLINIC_URL: http://clinic-service:4002
+      NOTIFICATION_URL: http://notification-service:4004
+      AUTH_URL: http://auth-service:4001
+      ADMIN_NOTIFY_EMAIL: ${ADMIN_NOTIFY_EMAIL:-}
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  notification-service:
+    build: ./services/notification-service
+    environment:
+      <<: *service-env
+      DB_NAME: notification_db
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_FROM: ${SMTP_FROM:-Klinik <no-reply@klinik.local>}
+      WA_PROVIDER: ${WA_PROVIDER:-log}
+      CLINIC_NAME: ${CLINIC_NAME:-Klinik Sehat}
+      FONNTE_TOKEN: ${FONNTE_TOKEN:-}
+      META_WA_TOKEN: ${META_WA_TOKEN:-}
+      META_WA_PHONE_ID: ${META_WA_PHONE_ID:-}
+      META_WA_API_VERSION: ${META_WA_API_VERSION:-v21.0}
+      WA_TEMPLATE_LANG: ${WA_TEMPLATE_LANG:-id}
+      WA_TEMPLATE_REQUESTED: ${WA_TEMPLATE_REQUESTED:-}
+      WA_TEMPLATE_CONFIRMED: ${WA_TEMPLATE_CONFIRMED:-}
+      WA_TEMPLATE_REJECTED: ${WA_TEMPLATE_REJECTED:-}
+      WA_TEMPLATE_CANCELLED: ${WA_TEMPLATE_CANCELLED:-}
+    depends_on:
+      mysql: { condition: service_healthy }
+
+  gateway:
+    build: ./gateway
+    ports:
+      - "8080:80"
+    depends_on:
+      - auth-service
+      - clinic-service
+      - appointment-service
+
+  frontend-web:
+    build: ./frontend-web
+    environment:
+      VITE_PROXY_TARGET: http://gateway
+    ports:
+      - "5173:5173"
+    depends_on:
+      - gateway
+
+volumes:
+  db_data:
+  uploads_data:
